@@ -16,14 +16,27 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Unzip and build
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+      - name: Unzip
         run: |
           mkdir work
           unzip -q "${{ matrix.zip }}" -d work
-          cd "$(dirname "$(find work -name gradlew | head -n1)")"
-          chmod +x gradlew
-          ./gradlew build
+          echo "=== FILES ==="
+          find work -maxdepth 3 | head -n 60
+      - name: Build
+        run: |
+          F=$(find work \( -name gradlew -o -name build.gradle -o -name build.gradle.kts -o -name pom.xml \) | awk '{print length, $0}' | sort -n | head -n1 | cut -d' ' -f2-)
+          if [ -z "$F" ]; then echo "NO BUILD FILE FOUND"; exit 1; fi
+          cd "$(dirname "$F")"
+          if [ -f gradlew ]; then chmod +x gradlew; ./gradlew build
+          elif [ -f build.gradle ] || [ -f build.gradle.kts ]; then gradle build
+          else mvn -B package; fi
       - uses: actions/upload-artifact@v4
         with:
           name: mod-jar-${{ strategy.job-index }}
-          path: work/**/build/libs/*.jar
+          path: |
+            work/**/build/libs/*.jar
+            work/**/target/*.jar
+          if-no-files-found: warn
