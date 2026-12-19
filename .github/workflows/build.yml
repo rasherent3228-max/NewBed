@@ -1,0 +1,29 @@
+name: Build mods
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        zip: ["SpawnHistory_src (1).zip", "TrialAccess-fixed.zip"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Unzip and build
+        run: |
+          mkdir work
+          unzip -q "${{ matrix.zip }}" -d work
+          cd "$(dirname "$(find work -name gradlew | head -n1)")"
+          chmod +x gradlew
+          ./gradlew build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mod-jar-${{ strategy.job-index }}
+          path: work/**/build/libs/*.jar
